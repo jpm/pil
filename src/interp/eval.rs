@@ -1,0 +1,82 @@
+//! Expression evaluation and call dispatch.
+
+use super::{Exec, Machine, error};
+use crate::ast::{Expr, ExprKind};
+use crate::ops::{self, OpError};
+use crate::token::Location;
+use crate::value::{Value, literal_number};
+
+impl<'a> Machine<'a> {
+    pub(crate) fn eval(&mut self, expr: &Expr) -> Exec<Value> {
+        let at = expr.location;
+        match &expr.kind {
+            ExprKind::Number(n) => Ok(Value::Number(literal_number(*n))),
+            ExprKind::Str(s) => Ok(Value::Text(s.clone())),
+            ExprKind::CharCode(c) => {
+                Ok(Value::Text(char::from_u32(*c).unwrap_or('\0').to_string()))
+            }
+            ExprKind::ParamWord(n) => Ok(Value::Text(self.param_word(*n))),
+            ExprKind::ParamRest(n) => Ok(Value::Text(self.param_rest(*n))),
+            ExprKind::Omitted => Ok(Value::Text(String::new())),
+            ExprKind::Name(name) => self.eval_name(name, at),
+            ExprKind::Element(name, index) => {
+                let i = self.eval(index)?.to_number();
+                self.read_element(name, i, at)
+            }
+            ExprKind::Call(name, args) => self.call(name, args, at),
+            ExprKind::Unary(op, x) => Ok(ops::unary(*op, &self.eval(x)?)),
+            // PIRCH98 short-circuits `and`/`or`, giving 0 or 1.
+            ExprKind::Binary(crate::ast::BinaryOp::And, a, b) => {
+                let result = self.eval(a)?.is_true() && self.eval(b)?.is_true();
+                Ok(Value::from_bool(result))
+            }
+            ExprKind::Binary(crate::ast::BinaryOp::Or, a, b) => {
+                let result = self.eval(a)?.is_true() || self.eval(b)?.is_true();
+                Ok(Value::from_bool(result))
+            }
+            ExprKind::Binary(op, a, b) => {
+                let (a, b) = (self.eval(a)?, self.eval(b)?);
+                ops::binary(*op, &a, &b).or_else(|e| match e {
+                    OpError::DivisionByZero => error(at, "division by zero"),
+                })
+            }
+        }
+    }
+
+    /// A bare name: `true`/`false`, a host global (`$me`, /DEFINE variables), a local, a function called
+    /// without parentheses, or a script variable.
+    fn eval_name(&mut self, name: &str, at: Location) -> Exec<Value> {
+        let key = name.to_ascii_lowercase();
+        // Built-in constants since 0.90 (token tables); no script assigns to them.
+        match key.as_str() {
+            "true" => return Ok(Value::Number(1)),
+            "false" => return Ok(Value::Number(0)),
+            _ => {}
+        }
+        if key.starts_with('$') {
+            if let Some(v) = self.host.global(&key) {
+                return Ok(v);
+            }
+        } else if !self
+            .frames
+            .last()
+            .is_some_and(|f| f.vars.contains_key(&key))
+            && (self.routines.contains_key(&key) || Self::is_builtin_function(&key))
+        {
+            return self.call(name, &[], at);
+        }
+        self.read_var(name, at)
+    }
+
+    /// Calls a user routine or a built-in.
+    pub(crate) fn call(&mut self, name: &str, args: &[Expr], at: Location) -> Exec<Value> {
+        let key = name.to_ascii_lowercase();
+        if let Some(routine) = self.routines.get(&key).copied() {
+            return self.call_routine(routine, args, at);
+        }
+        match self.call_builtin(&key, args, at) {
+            Some(result) => result,
+            None => error(at, format!("unknown procedure '{name}'")),
+        }
+    }
+}

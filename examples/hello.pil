@@ -1,0 +1,7 @@
+{ Greets someone, or everyone.  pil run examples/hello.pil joe }
+begin
+  $who := $1;
+  if $who = '' then $who := 'everyone';
+  writeln('Hello, ', $who, '!');
+  command('/msg #pil hi ', $who);
+end.

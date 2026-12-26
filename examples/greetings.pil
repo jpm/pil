@@ -1,0 +1,48 @@
+{ A window with a list of greetings, kept in an ini file.
+  /runscript [greetings] open       shows the window
+  /runscript [greetings] say joe    greets joe with one picked at random }
+
+procedure Load(list: value);
+begin
+  count := strtoint(iniread($ini, 'Greetings', 'count', '0'));
+  for i := 1 to count do
+    listappend(list, iniread($ini, 'Greetings', inttostr(i), ''));
+end;
+
+procedure Save(list: value);
+begin
+  iniwrite($ini, 'Greetings', 'count', inttostr(listcount(list)));
+  for i := 1 to listcount(list) do
+    iniwrite($ini, 'Greetings', inttostr(i), listget(list, i));
+end;
+
+begin
+  $ini := $pirchpath + 'greetings.ini';
+  case $1 of
+    'open':
+      begin
+        window := createwindow('Greetings', 40, 40, 260, 180);
+        greetings := creategadget(window, 7, 8, 8, 236, 90);
+        entry := creategadget(window, 2, 8, 106, 160, 21);
+        button := creategadget(window, 4, 176, 106, 68, 21);
+        setwindowtext(button, 'Add');
+        setevent(button, 1, '/runscript [greetings] add');
+        Load(greetings);
+      end;
+    'add':
+      if getwindowtext(entry) <> '' then
+      begin
+        listappend(greetings, getwindowtext(entry));
+        setwindowtext(entry, '');
+        Save(greetings);
+      end;
+    'say':
+      begin
+        count := strtoint(iniread($ini, 'Greetings', 'count', '0'));
+        $greeting := 'Hello';
+        if count > 0 then
+          $greeting := iniread($ini, 'Greetings', inttostr(random(count) + 1), '');
+        command('/msg ', $channel, ' ', $greeting, ', ', $2, '!');
+      end;
+  end;
+end.

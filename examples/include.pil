@@ -1,0 +1,5 @@
+{ Uses mathlib.pil, in the same folder.  pil run examples/include.pil 5 6 }
+{$I [mathlib]}
+begin
+  writeln($1, ' + ', $2, ' = ', Add(strtoint($1), strtoint($2)));
+end.

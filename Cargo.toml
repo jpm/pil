@@ -1,0 +1,20 @@
+[package]
+name = "pil"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+authors = ["Joao Prado Maia"]
+description = "The PIRCH Interpreted Language (PIL): lexer, parser and interpreter for the scripts of the PIRCH IRC client"
+repository = "https://github.com/jpm/pil"
+keywords = ["irc", "pirch", "interpreter", "scripting", "retrocomputing"]
+categories = ["parser-implementations", "command-line-utilities"]
+# Not on crates.io yet.
+publish = false
+
+[dependencies]
+
+[[bin]]
+name = "pil"
+# The library's documentation has the same name.
+doc = false

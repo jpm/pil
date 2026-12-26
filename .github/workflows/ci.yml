@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # A fixed version of the script archive. A private checkout can't read another private
+      # repository, so this waits until both are public.
+      - uses: actions/checkout@v4
+        if: ${{ !github.event.repository.private }}
+        with:
+          repository: jpm/pil-script-archive
+          ref: f92917709ebde8afec3ebb6958c7e6434b5427a6
+          path: target/pil-script-archive
+      - if: ${{ !github.event.repository.private }}
+        run: echo "PIL_ARCHIVE=$PWD/target/pil-script-archive" >> "$GITHUB_ENV"
+      - run: cargo test

@@ -1,0 +1,7 @@
+{ A library, as PIRCH98 scripts shared them: routines, then an empty main block. }
+function Add(x, y: value): value;
+begin
+  Add := x + y;
+end;
+begin
+end

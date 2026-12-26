@@ -1,0 +1,20 @@
+{ Rolls dice and draws a bar for each.  pil run examples/dice.pil 5 }
+function Bar(size: value): string;
+begin
+  $bar := '';
+  for i := 1 to size do $bar := $bar + '#';
+  Bar := $bar;
+end;
+
+begin
+  rolls := strtoint($1);
+  if rolls < 1 then rolls := 3;
+  total := 0;
+  for roll := 1 to rolls do
+  begin
+    n := random(6) + 1;
+    total := total + n;
+    writeln(n, ' ', Bar(n));
+  end;
+  writeln('Total: ', total);
+end.
