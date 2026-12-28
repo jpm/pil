@@ -79,6 +79,7 @@ impl<'a> Machine<'a> {
                 self.host
                     .gui()
                     .set_event(n(&a, 0), n(&a, 1), &a[2].to_text());
+                self.host.event_set(n(&a, 0), n(&a, 1));
                 num(0)
             }),
             // PIRCH98, undocumented: the native handle. Ours is the id itself.

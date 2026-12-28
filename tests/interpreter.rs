@@ -568,6 +568,7 @@ fn a_dialog_built_across_runs_with_event_handlers() {
     );
     assert_eq!(host.gui.attr(win, 7), 1);
     assert_eq!(host.gui.text(ok), "OK");
+    assert_eq!(host.events_set, [(ok, 1)]);
     // The user types a nick and clicks OK; the app runs the button's handler.
     host.gui
         .user_text(state.get("edit").unwrap().to_number(), "newnick");

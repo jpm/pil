@@ -159,6 +159,10 @@ pub trait Host {
 
     fn gui(&mut self) -> &mut Gui;
 
+    /// The running script set the command for `event` on window or gadget `id` (`setevent`):
+    /// for a host that has to know whose command it is when it runs.
+    fn event_set(&mut self, _id: i32, _event: i32) {}
+
     /// Mirror these model changes in the native UI.
     fn render(&mut self, _changes: Vec<Change>) {}
 
@@ -182,6 +186,8 @@ pub mod testing {
     #[derive(Debug, Default, Clone)]
     pub struct FakeHost {
         pub commands: Vec<String>,
+        /// `setevent` calls, as (id, event).
+        pub events_set: Vec<(i32, i32)>,
         pub output: Vec<String>,
         pub globals: HashMap<String, Value>,
         /// Values `random` returns, in order; then numbers from `seed` if set, else 0.
@@ -240,6 +246,9 @@ pub mod testing {
     impl Host for FakeHost {
         fn command(&mut self, line: &str) {
             self.commands.push(line.to_string());
+        }
+        fn event_set(&mut self, id: i32, event: i32) {
+            self.events_set.push((id, event));
         }
         fn debug_setup(&mut self) -> Option<crate::debug::DebugSetup> {
             self.debug.clone()
