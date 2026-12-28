@@ -1,22 +1,20 @@
 //! Pure text-file operations behind `fileread` and `filewrite`: the host only reads and writes
-//! whole files as bytes. Files are Windows-1252 text with CRLF line breaks.
+//! whole files as bytes. Files are Windows-1252 text with CRLF line breaks; a line with other
+//! characters is UTF-8.
 //!
 //! ASSUMPTIONS: a final line break does not start another line; `fileread` past the end fails;
 //! `filewrite` inserting past the end appends; replacing a line that doesn't exist fails.
 
-use crate::encoding::{decode_windows_1252, encode_windows_1252};
+use crate::encoding::{decode_text, encode_text};
 
 /// The lines of a file's bytes (CRLF or LF breaks).
 pub fn lines(bytes: &[u8]) -> Vec<String> {
-    decode_windows_1252(bytes)
-        .lines()
-        .map(str::to_string)
-        .collect()
+    decode_text(bytes).lines().map(str::to_string).collect()
 }
 
 /// Lines back to bytes, each ended by CRLF.
 pub fn to_bytes(lines: &[String]) -> Vec<u8> {
-    encode_windows_1252(&lines.iter().map(|l| format!("{l}\r\n")).collect::<String>())
+    encode_text(&lines.iter().map(|l| format!("{l}\r\n")).collect::<String>())
 }
 
 /// `fileread` with a positive line number: the 1-based line, if there is one.

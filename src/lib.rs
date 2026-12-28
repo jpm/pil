@@ -33,7 +33,7 @@ pub mod stdlib;
 pub mod token;
 pub mod value;
 
-pub use encoding::decode_windows_1252;
+pub use encoding::{decode_text, decode_windows_1252};
 pub use host::Host;
 pub use include::expand_includes;
 pub use lexer::{LexError, tokenize, tokenize_prefix};

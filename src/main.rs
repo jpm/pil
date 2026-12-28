@@ -57,7 +57,7 @@ fn load(path: &str) -> Result<String, String> {
 }
 
 fn read(path: &Path) -> std::io::Result<String> {
-    std::fs::read(path).map(|bytes| pil::decode_windows_1252(&bytes))
+    std::fs::read(path).map(|bytes| pil::decode_text(&bytes))
 }
 
 /// The included module `[NAME]`: NAME.pil in `folder`, ignoring case.
