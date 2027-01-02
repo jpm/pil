@@ -153,6 +153,18 @@ fn list_operations_are_one_based() {
 }
 
 #[test]
+fn inserting_before_the_chosen_item_keeps_it_chosen() {
+    let (mut gui, _, list) = window_with(7);
+    gui.list_append(list, "a");
+    gui.list_append(list, "b");
+    gui.user_selected(list, 1);
+    gui.list_insert(list, 2, "after");
+    assert_eq!(gui.get(list).unwrap().selection, 1);
+    gui.list_insert(list, 1, "before");
+    assert_eq!(gui.get(list).unwrap().selection, 2);
+}
+
+#[test]
 fn lists_ignore_non_list_gadgets() {
     let (mut gui, _, button) = window_with(4);
     assert_eq!(gui.list_append(button, "x"), (0, vec![]));

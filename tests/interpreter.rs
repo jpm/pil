@@ -785,3 +785,9 @@ fn strtounixtime_uses_the_offset_of_the_date_given() {
         ]
     );
 }
+
+#[test]
+fn character_codes_are_windows_1252_as_char_has_them() {
+    assert_eq!(out1("writeln(\\150, ord(\\150), \\65, \\321);"), "–150AA");
+    assert_eq!(out1("if \\150 = char(150) then writeln('same');"), "same");
+}

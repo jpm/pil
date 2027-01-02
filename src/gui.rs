@@ -406,6 +406,9 @@ impl Gui {
             return (false, Vec::new());
         }
         w.items.insert(index as usize - 1, item.to_string());
+        if w.selection >= index {
+            w.selection += 1;
+        }
         (true, self.items_changed(id))
     }
 

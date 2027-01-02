@@ -18,7 +18,8 @@ impl<'a> Machine<'a> {
             ExprKind::Number(n) => Ok(Value::Number(literal_number(*n))),
             ExprKind::Str(s) => Ok(Value::Text(s.clone())),
             ExprKind::CharCode(c) => {
-                Ok(Value::Text(char::from_u32(*c).unwrap_or('\0').to_string()))
+                // (As `char` has it: codes are Windows-1252, and wrap at 256.)
+                Ok(Value::Text(crate::decode_windows_1252(&[*c as u8])))
             }
             ExprKind::ParamWord(n) => Ok(Value::Text(self.param_word(*n))),
             ExprKind::ParamRest(n) => Ok(Value::Text(self.param_rest(*n))),
