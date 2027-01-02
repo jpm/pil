@@ -42,8 +42,10 @@ pub fn decode_text(bytes: &[u8]) -> String {
     bytes
         .split_inclusive(|b| *b == b'\n')
         .map(|line| {
-            std::str::from_utf8(line)
-                .map_or_else(|_| decode_windows_1252(line), std::borrow::ToOwned::to_owned)
+            std::str::from_utf8(line).map_or_else(
+                |_| decode_windows_1252(line),
+                std::borrow::ToOwned::to_owned,
+            )
         })
         .collect()
 }
@@ -95,7 +97,10 @@ mod tests {
     #[test]
     fn any_text_comes_back_from_a_file() {
         assert_eq!(encode_text("a\r\ncaf\u{e9}\r\n"), b"a\r\ncaf\xe9\r\n");
-        assert_eq!(decode_text(b"caf\xe9\n\xc3\xa9t\xc3\xa9"), "caf\u{e9}\n\u{e9}t\u{e9}");
+        assert_eq!(
+            decode_text(b"caf\xe9\n\xc3\xa9t\xc3\xa9"),
+            "caf\u{e9}\n\u{e9}t\u{e9}"
+        );
         for text in [
             "",
             "\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}\r\ncaf\u{e9}\r\n\u{1f44d}",
