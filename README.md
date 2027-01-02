@@ -75,6 +75,7 @@ PIRCH had several dialects: scripts from 0.82 have no main block, and words such
 A few things differ from PIRCH on purpose:
 
 - A script stops after 50 million steps, so a runaway loop can't hang the program (`Limits`).
+- Calls and expressions may nest only as deeply as about 320 KB of stack allows (some 200 calls), and arrays and joined strings have a largest size, so a script that recurses without end stops with an error instead of ending the program.
 - `^` works. PIRCH98 accepted it but never calculated it.
 - Numbers that overflow wrap around; PIRCH switched to floating point.
 

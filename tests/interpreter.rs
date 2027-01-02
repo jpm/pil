@@ -691,3 +691,97 @@ fn strtoint_follows_delphi_val() {
         );
     }
 }
+
+// ---- Scripts that would use up the stack or memory -----------------------------------------
+
+/// Runs on a stack as small as a host's may be (a debug build needs more for the same code).
+fn on_a_small_stack(test: fn()) {
+    let size = if cfg!(debug_assertions) { 2048 } else { 512 };
+    std::thread::Builder::new()
+        .stack_size(size * 1024)
+        .spawn(test)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn endless_recursion_is_an_error() {
+    on_a_small_stack(|| {
+        let e = err("procedure p; begin p; end; begin p; end.");
+        assert!(e.contains("does 'p' call itself without end?"), "{e}");
+        let e = err(
+            "function f(n : value) : value; begin f := 1 + f(n + 1); end; begin x := f(1); end.",
+        );
+        assert!(e.contains("nested too deeply"), "{e}");
+    });
+}
+
+#[test]
+fn recursion_as_deep_as_scripts_use_works() {
+    on_a_small_stack(|| {
+        assert_eq!(
+            out1(
+                "function sum(n : value) : value; begin if n > 0 then sum := n + sum(n - 1); end;
+                 begin writeln(sum(50)); end."
+            ),
+            "1275"
+        );
+    });
+}
+
+#[test]
+fn a_script_runs_normally_after_one_that_nested_too_deeply() {
+    on_a_small_stack(|| {
+        err("procedure p; begin p; end; begin p; end.");
+        assert_eq!(out1("writeln((1 + 2) * 3);"), "9");
+    });
+}
+
+#[test]
+fn an_enormous_array_is_an_error() {
+    let e = err("var a : array[0..2000000000] of value; begin a[1] := 1; end.");
+    assert!(e.contains("array 'a' is too large"), "{e}");
+    let e = err("var a : array[-2000000000..2000000000] of value; begin a[1] := 1; end.");
+    assert!(e.contains("array 'a' is too large"), "{e}");
+}
+
+#[test]
+fn a_string_doubled_without_end_is_an_error() {
+    let e = err("$s := 'abcdefgh'; while true do $s := $s + $s;");
+    assert!(e.contains("string too long"), "{e}");
+}
+
+// ---- Clock changes ---------------------------------------------------------------------------
+
+#[test]
+fn strtounixtime_uses_the_offset_of_the_date_given() {
+    // New York, 2026-03-08 07:00 UTC: from UTC-5 to UTC-4.
+    let change = 1_772_953_200;
+    let mut host = FakeHost::new();
+    host.utc_offset = -5 * 3600;
+    host.clock_change = Some((change, -4 * 3600));
+    let source = "writeln(strtounixtime('01/15/2026 12:00'));
+                  writeln(strtounixtime('07/15/2026 12:00'));
+                  writeln(strtounixtime('03/08/2026 01:59'));
+                  writeln(strtounixtime('03/08/2026 03:00'));
+                  writeln(unixtimetostr('mm/dd/yyyy hh:nn', strtounixtime('07/15/2026 12:00')));";
+    run(
+        &parse(source).unwrap(),
+        &mut ScriptState::default(),
+        "",
+        &mut host,
+        Limits::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        host.output,
+        [
+            "1768496400",
+            "1784131200",
+            &(change - 60).to_string(),
+            &change.to_string(),
+            "07/15/2026 12:00"
+        ]
+    );
+}

@@ -8,20 +8,36 @@ use super::{ParseError, Parser};
 use crate::ast::{BinaryOp, Expr, ExprKind, UnaryOp};
 use crate::token::{Keyword as K, Symbol as S, TokenKind as T};
 
+/// More operators than any real expression has.
+const MAX_OPERATORS: usize = 1000;
+
 impl Parser {
     pub(super) fn expression(&mut self) -> Result<Expr, ParseError> {
-        self.binary_level(0)
+        if self.expressions == 0 {
+            self.operators = 0;
+        }
+        self.expressions += 1;
+        let result = self.binary(0);
+        self.expressions -= 1;
+        result
     }
 
-    fn binary_level(&mut self, level: usize) -> Result<Expr, ParseError> {
-        if level == LEVELS.len() {
-            return self.unary();
-        }
-        let mut left = self.binary_level(level + 1)?;
-        while let Some(op) = LEVELS[level](self.peek()) {
+    /// Operands joined by operators of `lowest` precedence or higher.
+    fn binary(&mut self, lowest: usize) -> Result<Expr, ParseError> {
+        self.check_depth()?;
+        let mut left = self.unary()?;
+        while let Some((level, op)) = binary_op(self.peek()).filter(|(level, _)| *level >= lowest) {
+            // Each operator makes the tree one level deeper, without nesting here.
+            self.operators += 1;
+            if self.operators > MAX_OPERATORS {
+                return Err(ParseError {
+                    message: format!("more than {MAX_OPERATORS} operators in one expression"),
+                    location: self.location(),
+                });
+            }
             let location = left.location;
             self.advance();
-            let right = self.binary_level(level + 1)?;
+            let right = self.binary(level + 1)?;
             left = Expr {
                 kind: ExprKind::Binary(op, Box::new(left), Box::new(right)),
                 location,
@@ -31,6 +47,7 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Result<Expr, ParseError> {
+        self.check_depth()?;
         let location = self.location();
         let op = match self.peek() {
             T::Symbol(S::Minus) => UnaryOp::Negate,
@@ -134,6 +151,14 @@ pub(super) fn is_late_keyword(k: K) -> bool {
 }
 
 type Level = fn(&T) -> Option<BinaryOp>;
+
+/// The binary operator `t` is, if any, with its precedence level (0 is the lowest).
+fn binary_op(t: &T) -> Option<(usize, BinaryOp)> {
+    LEVELS
+        .iter()
+        .enumerate()
+        .find_map(|(level, op)| op(t).map(|op| (level, op)))
+}
 
 /// Binary precedence levels, lowest first.
 const LEVELS: [Level; 5] = [

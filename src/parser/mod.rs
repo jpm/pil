@@ -12,6 +12,7 @@ use crate::ast::{
     ConstDecl, Decl, Param, Program, Routine, RoutineKind, StmtKind, TypeRef, VarDecl,
 };
 use crate::lexer::{LexError, tokenize_prefix};
+use crate::stack;
 use crate::token::{Keyword as K, Location, Symbol as S, Token, TokenKind as T};
 use std::fmt;
 
@@ -41,7 +42,13 @@ impl From<LexError> for ParseError {
 /// Parses PIL source into a program.
 pub fn parse(source: &str) -> Result<Program, ParseError> {
     let (tokens, lex_error) = tokenize_prefix(source);
-    let mut parser = Parser { tokens, pos: 0 };
+    let _mark = stack::Mark::here();
+    let mut parser = Parser {
+        tokens,
+        pos: 0,
+        expressions: 0,
+        operators: 0,
+    };
     let result = parser.program();
     match (result, lex_error) {
         (Ok((program, _)), None) => Ok(program),
@@ -64,6 +71,10 @@ enum Item {
 pub(crate) struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    /// How many expressions we're inside of.
+    expressions: usize,
+    /// Operators seen so far in the outermost of them.
+    operators: usize,
 }
 
 impl Parser {
@@ -142,6 +153,17 @@ impl Parser {
             message: format!("expected {wanted}, found {}", self.peek()),
             location: self.location(),
         }
+    }
+
+    /// Refuses code nested deeper than the stack allows.
+    fn check_depth(&self) -> Result<(), ParseError> {
+        if stack::exhausted() {
+            return Err(ParseError {
+                message: "nested too deeply".to_string(),
+                location: self.location(),
+            });
+        }
+        Ok(())
     }
 
     // ---- Program ---------------------------------------------------------------------------
@@ -234,6 +256,7 @@ impl Parser {
     // ---- Declarations ----------------------------------------------------------------------
 
     fn declaration(&mut self) -> Result<Decl, ParseError> {
+        self.check_depth()?;
         match self.peek() {
             T::Keyword(K::Var) => self.var_section(),
             T::Keyword(K::Const) => self.const_section(),

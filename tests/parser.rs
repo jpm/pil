@@ -354,3 +354,36 @@ fn a_trailing_comma_in_case_labels_is_tolerated() {
         r#"(case c (("F" "f") (:= x 1)))"#
     );
 }
+
+// ---- Code nested too deeply ------------------------------------------------------------------
+
+#[test]
+fn code_nested_without_end_is_an_error() {
+    // A stack as small as a host's may be (a debug build needs more for the same code).
+    let size = if cfg!(debug_assertions) { 2048 } else { 512 };
+    std::thread::Builder::new()
+        .stack_size(size * 1024)
+        .spawn(|| {
+            let n = 20_000;
+            for source in [
+                format!("x := {}1{};", "(".repeat(n), ")".repeat(n)),
+                format!("x := {}1;", "not ".repeat(n)),
+                format!("x := 1{};", " + 1".repeat(n)),
+                format!("x := {}1{};", "strtoint(".repeat(n), ")".repeat(n)),
+                format!("{} end", "begin ".repeat(n)),
+                "if x = 1 then y := 2 else ".repeat(n),
+                "procedure p; ".repeat(n),
+            ] {
+                let e = pil::parse(&source).expect_err("nested too deeply").message;
+                assert!(
+                    e == "nested too deeply" || e == "more than 1000 operators in one expression",
+                    "{e}"
+                );
+            }
+            let long = format!("x := 1{};", " + 1".repeat(500));
+            assert!(pil::parse(&long).is_ok());
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}

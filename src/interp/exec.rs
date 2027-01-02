@@ -5,6 +5,9 @@ use crate::ast::{Decl, Expr, ExprKind, Routine, RoutineKind, Stmt, StmtKind, Tar
 use crate::token::Location;
 use crate::value::Value;
 
+/// Items an array may have, far more than real scripts use.
+const MAX_ITEMS: i64 = 1_000_000;
+
 impl<'a> Machine<'a> {
     pub(super) fn run_program(&mut self) -> Exec<()> {
         self.start_debugging();
@@ -61,11 +64,18 @@ impl<'a> Machine<'a> {
                                         format!("array '{name}' has bounds {lo}..{hi}"),
                                     );
                                 }
+                                let size = i64::from(hi) - i64::from(lo) + 1;
+                                if size > MAX_ITEMS {
+                                    return error(
+                                        v.location,
+                                        format!("array '{name}' is too large ({size} items)"),
+                                    );
+                                }
                                 let ty = Ty::of_declared(element, name);
                                 Var::Array {
                                     ty,
                                     low: lo,
-                                    items: vec![ty.default_value(); (hi - lo + 1) as usize],
+                                    items: vec![ty.default_value(); size as usize],
                                 }
                             }
                         };
@@ -96,6 +106,7 @@ impl<'a> Machine<'a> {
 
     fn exec(&mut self, stmt: &Stmt) -> Exec<()> {
         let at = stmt.location;
+        self.check_depth(at)?;
         self.step(at)?;
         match &stmt.kind {
             StmtKind::Empty => Ok(()),

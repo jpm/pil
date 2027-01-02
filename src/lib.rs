@@ -29,6 +29,7 @@ pub mod lexer;
 pub mod ops;
 pub mod parser;
 pub mod sexpr;
+mod stack;
 pub mod stdlib;
 pub mod token;
 pub mod value;

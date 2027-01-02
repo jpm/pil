@@ -7,6 +7,7 @@ use crate::token::{Keyword as K, Symbol as S, TokenKind as T};
 
 impl Parser {
     pub(super) fn statement(&mut self) -> Result<Stmt, ParseError> {
+        self.check_depth()?;
         let location = self.location();
         // `repeat := …`: a later keyword used as an old script's variable (see is_late_keyword).
         if let T::Keyword(k) = *self.peek()

@@ -82,6 +82,7 @@ pub fn run(
     host: &mut dyn Host,
     limits: Limits,
 ) -> Result<Outcome, RuntimeError> {
+    let _mark = crate::stack::Mark::here();
     let mut machine = Machine::new(program, state, params, host, limits);
     match machine.run_program() {
         Ok(()) => Ok(Outcome::Completed),
@@ -216,6 +217,24 @@ impl<'a> Machine<'a> {
             steps: 0,
             limits,
             debug: None,
+        }
+    }
+
+    /// Stops a script whose calls nest deeper than the stack allows.
+    pub(crate) fn check_depth(&self, location: Location) -> Exec<()> {
+        if crate::stack::exhausted() {
+            return error(location, self.too_deep());
+        }
+        Ok(())
+    }
+
+    #[cold]
+    fn too_deep(&self) -> String {
+        match self.calls.last() {
+            Some(name) => {
+                format!("calls nested too deeply (does '{name}' call itself without end?)")
+            }
+            None => "nested too deeply".to_string(),
         }
     }
 

@@ -197,6 +197,8 @@ pub mod testing {
         pub time: i64,
         /// Local time offset from UTC, in seconds.
         pub utc_offset: i64,
+        /// When the clocks change, and the offset from then on.
+        pub clock_change: Option<(i64, i64)>,
         pub breaths: u32,
         /// Names lists by lowercase channel name.
         pub channels: HashMap<String, Vec<Member>>,
@@ -287,8 +289,11 @@ pub mod testing {
         fn unix_time(&mut self) -> i64 {
             self.time
         }
-        fn utc_offset(&mut self, _unix: i64) -> i64 {
-            self.utc_offset
+        fn utc_offset(&mut self, unix: i64) -> i64 {
+            match self.clock_change {
+                Some((at, offset)) if unix >= at => offset,
+                _ => self.utc_offset,
+            }
         }
         fn channel_members(&mut self, channel: &str) -> Vec<Member> {
             self.channels

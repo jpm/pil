@@ -17,6 +17,8 @@ impl<'a> Machine<'a> {
         matches!(name, "unixtime")
     }
 
+    // Not inlined: its locals would take stack in every nested call.
+    #[inline(never)]
     /// Runs built-in `name` (lowercase). `None` if there is no such built-in.
     pub(super) fn call_builtin(
         &mut self,
@@ -101,9 +103,11 @@ impl<'a> Machine<'a> {
                 ))
             }),
             "strtounixtime" => self.args(args, 1, at).map(|a| {
-                let now = self.host.unix_time();
-                let offset = self.host.utc_offset(now);
-                Value::Number(datetime::parse(&a[0].to_text(), offset).map_or(0, |t| t as i32))
+                // The offset at the date given, not today's: summer time may be on in one only.
+                Value::Number(datetime::parse(&a[0].to_text(), 0).map_or(0, |local| {
+                    let near = local - self.host.utc_offset(local);
+                    (local - self.host.utc_offset(near)) as i32
+                }))
             }),
             // ---- Strings (pure, see stdlib.rs) ----
             "strcopy" => self.args(args, 3, at).map(|a| {

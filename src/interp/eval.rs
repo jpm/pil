@@ -6,9 +6,14 @@ use crate::ops::{self, OpError};
 use crate::token::Location;
 use crate::value::{Value, literal_number};
 
+/// Bytes a string may grow to by joining: a script doubling one in a loop would otherwise take
+/// all memory.
+const MAX_TEXT: usize = 64 * 1024 * 1024;
+
 impl<'a> Machine<'a> {
     pub(crate) fn eval(&mut self, expr: &Expr) -> Exec<Value> {
         let at = expr.location;
+        self.check_depth(at)?;
         match &expr.kind {
             ExprKind::Number(n) => Ok(Value::Number(literal_number(*n))),
             ExprKind::Str(s) => Ok(Value::Text(s.clone())),
@@ -36,6 +41,11 @@ impl<'a> Machine<'a> {
             }
             ExprKind::Binary(op, a, b) => {
                 let (a, b) = (self.eval(a)?, self.eval(b)?);
+                if let (Value::Text(a), Value::Text(b)) = (&a, &b)
+                    && a.len() + b.len() > MAX_TEXT
+                {
+                    return error(at, "string too long");
+                }
                 ops::binary(*op, &a, &b).or_else(|e| match e {
                     OpError::DivisionByZero => error(at, "division by zero"),
                 })
